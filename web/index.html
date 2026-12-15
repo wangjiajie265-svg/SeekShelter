@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SeekShelter · 片段预缓存</title>
+    <style>
+      /* design.css */
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#482d9b" />
+          <path d="M10 10V30L25 20Z" fill="#ffc483" />
+          <path d="M24 10H30V30H24Z" fill="white" /></svg
+        >SeekShelter
+      </div>
+      <span>视频预缓存规划</span><button id="reset">模拟片段</button
+      ><button id="open" class="main">选择 MP4</button>
+      <input type="file" id="file" accept=".mp4,.mov,.m4v" hidden />
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>跳到哪一段，都先备好。</h1>
+          <p>选出可能的播放起点，计算在给定网速下需要提前缓存的最少视频字节。</p>
+        </div>
+        <div class="exports">
+          <button id="save">导出字节清单 ↓</button><button class="main" id="pack">提取本地缓存</button>
+        </div>
+      </div>
+      <div id="notice" role="status"></div>
+      <div class="grid">
+        <section class="stage">
+          <div class="top"><strong id="name"></strong><small id="stats"></small></div>
+          <div class="headline">
+            <div>共享缓存<output id="amount"></output></div>
+            <div>分别备份<b id="sum"></b></div>
+            <div>节省空间<b id="saved"></b></div>
+          </div>
+          <div id="graph">
+            <canvas id="plot" aria-label="视频码率曲线，点击添加播放起点"></canvas>
+            <div id="axis"></div>
+            <div id="strips"></div>
+            <div id="hover" hidden></div>
+          </div>
+          <div class="legend">
+            <span><i></i>视频码率</span><span><i></i>可用带宽</span><span><i></i>拟缓存字节</span
+            ><span>点击波形添加起点</span>
+          </div>
+        </section>
+        <section class="controls">
+          <div class="eyebrow">PLAYBACK MODEL</div>
+          <h2>播放条件</h2>
+          <label for="band">视频可用带宽 <output id="r1"></output></label
+          ><input id="band" type="range" min="50" max="8000" step="50" value="1900" />
+          <label for="delay">启动等待 <output id="r2"></output></label
+          ><input id="delay" type="range" min="0" max="5000" step="50" value="400" />
+          <label for="length">每段播放 <output id="r3"></output></label
+          ><input id="length" type="range" min="1" max="60" value="12" />
+          <div class="status">
+            <strong id="check"></strong>
+            <p id="note"></p>
+          </div>
+          <p>模型按恒定带宽、零请求开销、每次只跳转到一个起点计算。仅含视频轨。</p>
+        </section>
+      </div>
+      <section class="list">
+        <div class="top">
+          <h2>播放起点 <span id="count"></span></h2>
+          <div class="add">
+            <input id="seconds" type="number" min="0" step="any" value="22" aria-label="起点秒数" /><span
+              >秒</span
+            ><button id="add">＋ 添加</button>
+          </div>
+        </div>
+        <p>输入秒数会向前对齐到最近的同步样本。按解码时间计，最多可选 12 段。</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>起点</th>
+                <th>片段数据</th>
+                <th>独立最低缓存</th>
+                <th>共享缓存命中</th>
+                <th>最大缺口时刻</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <details>
+        <summary>如何读图、使用字节清单与理解限制</summary>
+        <p>
+          示例为合成码率，不对应实际文件。选择本地 MP4
+          后，工具只读取文件头和索引，按样本表规划。横轴为视频轨解码时钟，短条为各片段在整条视频中的范围，橙色标出拟缓存位置。码率图按时间分箱，仅供预览，计算使用每个样本的真实大小。
+        </p>
+        <p>
+          每个起点从干净的初始状态开始，允许复用同一份预置缓存。按解码顺序下载未缓存字节，假设带宽恒定、可以任意分割字节、没有请求延迟或缓冲上限。独立最低缓存是单独为每段准备所需的容量，共享缓存命中是该段实际覆盖的字节数，可能高于独立值。
+        </p>
+        <p>
+          导出清单的 fileRanges
+          是原始文件中左闭右开的字节区间，适用于同一份本地文件。清单本身不含媒体内容。导入实际文件后可另存
+          SSC 缓存包，内含原始视频字节，仅供本地使用，请勿公开分享。仓库内附 Python
+          读取器。真实播放器通常还有请求、封装、音频、初始化和解码开销，所以不能据此承诺无卡顿。
+        </p>
+        <p>
+          仅支持单视频轨、非分片、本文件内存储样本的普通 MP4。支持 stsz、stts、stsc、stco 或 co64，可选
+          stss。忽略音轨、编辑列表和展示时间重排。最多 25 万个视频样本，moov 不超过 32 MiB。
+        </p>
+      </details>
+      <footer>SEEKSHELTER　/　01<span>本地读取　·　不上传视频</span></footer>
+    </main>
+    <script>
+      /* core.js */
+    </script>
+    <script>
+      /* mp4.js */
+    </script>
+    <script>
+      /* app.js */
+    </script>
+  </body>
+</html>

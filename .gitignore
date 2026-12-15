@@ -1,0 +1,15 @@
+.venv/
+*.py[cod]
+__pycache__/
+build/
+dist/
+.env
+*.zip
+*.log
+.DS_Store
+
+*.ssc
+*.mp4
+*.mov
+*.m4v
+SeekShelter*.json
